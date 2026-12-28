@@ -129,6 +129,7 @@
     const boton = el('button', { class: 'btn ancho', type: 'submit', text: 'Entrar' });
     rut.addEventListener('blur', () => { if (rut.value) rut.value = HB.formatearRut(rut.value); });
     const form = el('form', { class: 'tarjeta login', novalidate: true },
+      el('img', { class: 'logo-grande', src: 'assets/logo-app.png?v=12', alt: '' }),
       el('h1', { text: 'Mis horas y bonos' }),
       el('p', { class: 'sub', text: 'Anota cada día tus horas y bonos.' }),
       el('div', { class: 'no-oficial' }, el('b', { text: 'Aplicación no oficial' }),
