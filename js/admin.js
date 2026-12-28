@@ -94,7 +94,6 @@
     const err = el('div', { class: 'error' + (msg ? '' : ' oculto'), text: msg || '', role: 'alert' });
     const b = el('button', { class: 'btn ancho', type: 'submit', text: 'Entrar' });
     const f = el('form', { class: 'tarjeta login', novalidate: true },
-      el('img', { class: 'logo-grande', src: 'assets/logo_rema.png', alt: '' }),
       el('h1', { text: 'Panel del administrador' }),
       el('p', { class: 'sub', text: 'Horas y bonos del personal SPOT' }),
       el('div', { class: 'no-oficial' }, el('b', { text: 'Aplicación no oficial' }),
