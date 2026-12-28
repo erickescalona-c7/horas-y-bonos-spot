@@ -88,14 +88,16 @@
   function login(msg) {
     barra();
     const u = el('input', { type: 'text', id: 'adm_u', autocomplete: 'username', autocapitalize: 'none', spellcheck: 'false', value: HB_API.modo === 'demo' ? HB_API.ADMIN_DEMO.usuario : '' });
-    const c = el('input', { type: 'password', id: 'adm_c', autocomplete: 'current-password' });
+    const c = el('input', { type: 'password', id: 'adm_c', autocomplete: 'current-password', inputmode: 'numeric' });
+    // Las claves creadas antes del 28-12-2026 pueden tener letras: con este botón sale el teclado completo.
+    const letras = el('button', { class: 'btn-texto', type: 'button', text: 'Mi clave tiene letras', onclick: () => { c.setAttribute('inputmode', 'text'); letras.remove(); c.focus(); } });
     const err = el('div', { class: 'error' + (msg ? '' : ' oculto'), text: msg || '', role: 'alert' });
     const b = el('button', { class: 'btn ancho', type: 'submit', text: 'Entrar' });
     const f = el('form', { class: 'tarjeta login', novalidate: true },
       el('img', { class: 'logo-grande', src: 'assets/logo_rema.png', alt: '' }),
       el('h1', { text: 'Panel del administrador' }),
       el('p', { class: 'sub', text: 'Horas y bonos del personal SPOT' }),
-      el('label', { for: 'adm_u', text: 'Usuario' }), u, el('label', { for: 'adm_c', text: 'Clave' }), c, err,
+      el('label', { for: 'adm_u', text: 'Usuario' }), u, el('label', { for: 'adm_c', text: 'Clave (solo números)' }), c, letras, err,
       el('div', { class: 'fila-btn' }, b),
       el('p', { class: 'cambio-app' }, el('a', { href: './', text: 'Volver al ingreso de trabajadores' })),
       HB_API.modo === 'demo' ? el('p', { class: 'nota', text: 'Modo demo: usuario «' + HB_API.ADMIN_DEMO.usuario + '», clave «' + HB_API.ADMIN_DEMO.clave + '». Los datos quedan solo en este navegador.' }) : null);
@@ -114,21 +116,23 @@
 
   // Formulario de cambio de clave (obligatorio tras crear la cuenta por SQL, o voluntario en «Mi cuenta»).
   function formularioClave(actualConocida, alTerminar) {
-    const campo = (id, ac) => el('input', { type: 'password', id, autocomplete: ac });
-    const a = campo('cl_a', 'current-password'), n = campo('cl_n', 'new-password'), n2 = campo('cl_n2', 'new-password');
+    const campo = (id, ac, extra) => el('input', Object.assign({ type: 'password', id, autocomplete: ac }, extra));
+    const nums = { inputmode: 'numeric', maxlength: 20 };
+    // La actual va con teclado completo: si es antigua, puede tener letras.
+    const a = campo('cl_a', 'current-password'), n = campo('cl_n', 'new-password', nums), n2 = campo('cl_n2', 'new-password', nums);
     if (actualConocida) a.value = actualConocida;
     const err = errorCaja();
     const b = el('button', { class: 'btn', type: 'submit', text: 'Cambiar mi clave' });
     const f = el('form', { novalidate: true },
       actualConocida ? null : el('label', { for: 'cl_a', text: 'Clave actual' }), actualConocida ? null : a,
-      el('label', { for: 'cl_n', text: 'Nueva clave (mínimo 10 caracteres)' }), n,
+      el('label', { for: 'cl_n', text: 'Nueva clave (de 10 a 20 números)' }), n,
       el('label', { for: 'cl_n2', text: 'Repite la nueva clave' }), n2,
-      el('p', { class: 'nota', text: 'Usa una frase larga que no ocupes en otro sitio. Esta clave da acceso a los datos de todo el personal.' }),
+      el('p', { class: 'nota', text: 'Solo números. No uses tu RUT, tu teléfono, fechas ni números seguidos. Esta clave da acceso a los datos de todo el personal.' }),
       err, el('div', { class: 'fila-btn' }, b));
     f.addEventListener('submit', ev => {
       ev.preventDefault();
       conBoton(b, err, async () => {
-        if (n.value.length < 10) throw new Error('La clave nueva debe tener al menos 10 caracteres.');
+        if (!/^[0-9]{10,20}$/.test(n.value)) throw new Error('La clave nueva debe tener entre 10 y 20 números, sin letras.');
         if (n.value !== n2.value) throw new Error('Las claves nuevas no coinciden.');
         const r = await HB_API.llamar('hb_admin_cambiar_clave', { p_token: E.token, p_actual: a.value, p_nueva: n.value }).catch(e => {
           if (e.codigo === 'HB_SESION') salir(true);

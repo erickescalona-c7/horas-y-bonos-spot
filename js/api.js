@@ -282,9 +282,8 @@
     async hb_admin_cambiar_clave({ p_token, p_actual, p_nueva }) {
       const d = leer(); const u = await adminDeSesion(d, p_token, true); const a = d.admins[u];
       const nueva = String(p_nueva || '');
-      if (nueva.length < 10) err('La clave de administrador debe tener al menos 10 caracteres.');
-      if (nueva.length > 200) err('La clave es demasiado larga.');
-      if (nueva.toLowerCase() === u) err('La clave no puede ser igual al usuario.');
+      if (!/^[0-9]{10,20}$/.test(nueva)) err('La clave de administrador debe tener entre 10 y 20 números, sin letras ni espacios.');
+      if (HB.claveAdminDebil(nueva, u)) err('Esa clave es muy fácil de adivinar. No uses números repetidos o seguidos, ni tu RUT.');
       if (!(await claveOk(String(p_actual || ''), a.clave_hash))) {
         a.fallos = (a.fallos || 0) + 1;
         if (a.fallos % 5 === 0) {

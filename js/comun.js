@@ -50,6 +50,13 @@
   // Clave inicial: los 6 primeros números del RUT (igual que privado.pin_inicial en el SQL).
   const pinInicial = rut => rut.split('-')[0].padEnd(6, '0').slice(0, 6);
 
+  // Clave de administrador fácil de adivinar (igual que privado.clave_admin_debil en el SQL).
+  function claveAdminDebil(p, usuario) {
+    const u = String(usuario || '').replace(/[^0-9]/g, '');
+    return /^([0-9]{1,5})\1+$/.test(p) || '0123456789'.repeat(4).concat('0').includes(p) || '9876543210'.repeat(4).concat('9').includes(p) ||
+      (u.length >= 6 && p.includes(u));
+  }
+
   function normalizarFaena(v) {
     if (v === null || v === undefined) return '';
     if (typeof v === 'number') return v === 0 ? '' : String(v);
@@ -212,7 +219,7 @@
   window.HB = {
     abrirVelo, cerrarVelos, pantallaError, soloDigitos,
     CONCEPTOS, NUMERICOS, CODIGOS_FAENA, CODIGOS_NO_TRABAJO,
-    normalizarRut, rutValido, formatearRut, pinInicial, normalizarFaena,
+    normalizarRut, rutValido, formatearRut, pinInicial, claveAdminDebil, normalizarFaena,
     iso, sumarDias, hoyChile, periodoDe, periodoVecino, ultimosPeriodos, diasEntre, diaSemana,
     fechaCorta, fechaLarga, nombrePeriodo, fechaHora, num, fmtNum, el, limpiar, aviso
   };
