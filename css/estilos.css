@@ -101,6 +101,14 @@ label.etq-periodo { margin: 0 0 6px; text-align: center; }
 .chip.crit { background: var(--crit-t); color: var(--crit-x); }
 .chip.gris { background: var(--perla); color: var(--gris-az); }
 
+/* Instalar en el celular */
+.instalar { border-top: 1px solid var(--perla); margin-top: 14px; padding-top: 14px; }
+.pasos { list-style: none; counter-reset: paso; margin: 14px 0; padding: 0; }
+.pasos li { counter-increment: paso; display: flex; align-items: flex-start; gap: 12px; margin-bottom: 14px; font-size: 16px; line-height: 28px; }
+.pasos li::before { content: counter(paso); flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--navy); color: #fff; font-weight: 700; text-align: center; }
+.pasos span { min-width: 0; overflow-wrap: anywhere; }
+.pasos .icono { width: 22px; height: 22px; vertical-align: -4px; }
+
 /* Editor (hoja inferior) */
 .velo { position: fixed; top: 0; right: 0; bottom: 0; left: 0; background: rgba(20, 33, 61, .55); z-index: 20; display: flex; align-items: flex-end; justify-content: center; }
 .hoja { background: #fff; width: 100%; max-width: 560px; max-height: 92vh; overflow: auto; border-radius: 12px 12px 0 0; padding: 18px 18px 22px; }
