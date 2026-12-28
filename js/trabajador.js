@@ -6,6 +6,7 @@
   const barraDer = document.getElementById('barra-der');
   const LLAVE_TOKEN = 'hb_token_trab';
   const LLAVE_BORRADOR = 'hb_borrador_trab';
+  const PERIODOS_VISIBLES = 13; // el actual y los 12 anteriores
   const DIAS_ATRAS = 70; // igual que el servidor: no se anota ni corrige más atrás
 
   if (HB_API.modo === 'error') { HB.pantallaError(app, 'La página no está configurada', HB_API.motivo); return; }
@@ -27,18 +28,16 @@
     if (b && typeof b.rut === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(b.fecha) && b.datos && typeof b.datos === 'object') estado.borrador = b;
   } catch (e) { /* borrador ilegible: se ignora */ }
 
-  // Llama al servidor con el token. Sesión vencida → vuelve al ingreso;
-  // clave inicial sin cambiar → pantalla de cambio de clave.
+  // Llama al servidor con el token. Sesión vencida → vuelve al ingreso.
   async function api(fn, args) {
     try {
       return await HB_API.llamar(fn, Object.assign({ p_token: estado.token }, args || {}));
     } catch (e) {
       if (e.codigo === 'HB_SESION') salir(true);
-      else if (e.codigo === 'HB_CAMBIAR') { HB.cerrarVelos(); pantallaCambioPin(true); }
       throw e;
     }
   }
-  const sigueDentro = e => !!estado.token && e.codigo !== 'HB_SESION' && e.codigo !== 'HB_CAMBIAR';
+  const sigueDentro = e => !!estado.token && e.codigo !== 'HB_SESION';
 
   function salir(vencida, mensaje) {
     if (estado.token && !vencida) HB_API.llamar('hb_salir', { p_token: estado.token }).catch(() => {});
@@ -48,7 +47,7 @@
     if (vencida && ed && estado.info && ed.sucio()) ponerBorrador({ rut: estado.info.rut, fecha: ed.fecha, datos: ed.leer() });
     estado.token = null; estado.info = null; estado.periodo = null; estado.registros = new Map(); estado.seq++;
     if (!vencida) ponerBorrador(null);
-    HB.cerrarVelos();
+    HB.cerrarVelos(); app.classList.remove('cargando');
     let msg = mensaje || (vencida ? 'Tu sesión venció. Vuelve a entrar.' : '');
     if (vencida && estado.borrador) msg += ' Lo que estabas anotando del ' + HB.fechaCorta(estado.borrador.fecha) + ' no se perdió: aparecerá al entrar.';
     pantallaLogin(msg);
@@ -78,8 +77,8 @@
       el('label', { for: 'pin', text: 'Clave (6 números)' }), pin,
       error,
       el('div', { class: 'fila-btn' }, boton),
-      el('p', { class: 'nota', text: '¿Olvidaste tu clave? Pídele una nueva a tu administrador.' }),
-      HB_API.modo === 'demo' ? el('p', { class: 'nota', text: 'Modo demo: las claves de prueba las genera el panel del administrador (pestaña Trabajadores).' }) : null
+      el('p', { class: 'nota', text: '¿Es tu primera vez u olvidaste tu clave? Pregúntale a tu administrador.' }),
+      HB_API.modo === 'demo' ? el('p', { class: 'nota', text: 'Modo demo: primero crea las cuentas en el panel del administrador (pestaña Trabajadores).' }) : null
     );
     let enviando = false;
     form.addEventListener('submit', async ev => {
@@ -94,7 +93,7 @@
         const res = await HB_API.llamar('hb_login', { p_rut: r, p_pin: pin.value });
         if (!res || !res.ok || !res.token) throw new Error((res && res.error) || 'No se pudo entrar.');
         estado.token = res.token; sessionStorage.setItem(LLAVE_TOKEN, res.token);
-        if (res.debe_cambiar) pantallaCambioPin(true, pin.value); else iniciar();
+        iniciar();
       } catch (e) {
         mostrar(error, e.message);
         enviando = false; boton.disabled = false; boton.textContent = 'Entrar';
@@ -105,8 +104,9 @@
   }
 
   // ---------------- Cambio de clave ----------------
-  function pantallaCambioPin(obligatorio, actualConocida) {
+  function pantallaCambioPin() {
     barra();
+    const inicial = !!estado.info && !!estado.info.debe_cambiar; // sigue con la clave de su RUT
     estado.vista = 'clave'; estado.seq++; // una carga de período que venga en camino ya no repinta encima
     // ¿El servidor ya tiene la clave cambiada? (sirve cuando la respuesta del cambio se perdió)
     const yaCambiada = async () => {
@@ -115,20 +115,18 @@
     };
     const campo = (id, ac) => el('input', { type: 'password', id, inputmode: 'numeric', maxlength: 6, autocomplete: ac });
     const actual = campo('pin_actual', 'current-password'), nueva = campo('pin_nueva', 'new-password'), repite = campo('pin_repite', 'new-password');
-    if (actualConocida) actual.value = actualConocida;
     const error = el('div', { class: 'error oculto', role: 'alert' });
     const boton = el('button', { class: 'btn ancho', type: 'submit', text: 'Guardar mi nueva clave' });
     const form = el('form', { class: 'tarjeta login', novalidate: true },
-      el('h1', { text: obligatorio ? 'Crea tu clave personal' : 'Cambiar mi clave' }),
-      el('p', { class: 'sub', text: obligatorio ? 'Antes de anotar, reemplaza la clave que te entregaron por una que solo tú sepas.' : 'Elige 6 números que solo tú sepas.' }),
-      actualConocida ? null : el('label', { for: 'pin_actual', text: obligatorio ? 'Clave que te entregaron' : 'Clave actual' }), actualConocida ? null : actual,
+      el('h1', { text: 'Cambiar mi clave' }),
+      el('p', { class: 'sub', text: 'Elige 6 números que solo tú sepas.' }),
+      el('label', { for: 'pin_actual', text: inicial ? 'Clave actual (los 6 primeros números de tu RUT)' : 'Clave actual' }), actual,
       el('label', { for: 'pin_nueva', text: 'Nueva clave (6 números)' }), nueva,
       el('label', { for: 'pin_repite', text: 'Repite la nueva clave' }), repite,
-      el('p', { class: 'nota', text: 'No uses tu fecha de nacimiento, ni 123456, ni números repetidos.' }),
+      el('p', { class: 'nota', text: 'No uses los números de tu RUT, tu fecha de nacimiento, ni 123456.' }),
       error,
       el('div', { class: 'fila-btn' }, boton,
-        obligatorio ? el('button', { class: 'btn sec ancho', type: 'button', text: 'Salir', onclick: () => salir(false) })
-          : el('button', { class: 'btn sec ancho', type: 'button', text: 'Cancelar', onclick: () => iniciar() }))
+        el('button', { class: 'btn sec ancho', type: 'button', text: 'Cancelar', onclick: () => iniciar() }))
     );
     let enviando = false;
     form.addEventListener('submit', async ev => {
@@ -143,7 +141,7 @@
         if (!r || !r.ok) {
           if (r && r.cerrada) return salir(true, r.error);
           // «Clave actual incorrecta» puede ser que el cambio anterior sí entró y se perdió la respuesta: se comprueba.
-          if (obligatorio && await yaCambiada()) { aviso('Tu clave nueva ya había quedado guardada.'); return iniciar(); }
+          if (inicial && await yaCambiada()) { aviso('Tu clave nueva ya había quedado guardada.'); return iniciar(); }
           throw new Error((r && r.error) || 'No se pudo cambiar la clave.');
         }
         aviso('Listo, tu clave quedó cambiada.');
@@ -152,14 +150,14 @@
         if (e.codigo === 'HB_SESION') return salir(true);
         if (e.codigo === 'HB_RED') {
           // Sin respuesta: puede que el cambio sí haya entrado. Se comprueba antes de pedir un reintento.
-          if (obligatorio && await yaCambiada()) { aviso('Listo, tu clave quedó cambiada.'); return iniciar(); }
-          mostrar(error, e.message + (obligatorio ? '' : ' Si al reintentar dice que la clave actual no es correcta, es que tu clave nueva sí quedó guardada: úsala desde ahora.'));
+          if (inicial && await yaCambiada()) { aviso('Listo, tu clave quedó cambiada.'); return iniciar(); }
+          mostrar(error, e.message + (inicial ? '' : ' Si al reintentar dice que la clave actual no es correcta, es que tu clave nueva sí quedó guardada: úsala desde ahora.'));
         } else mostrar(error, e.message);
         enviando = false; boton.disabled = false;
       }
     });
     limpiar(app).appendChild(form);
-    (actualConocida ? nueva : actual).focus();
+    actual.focus();
   }
 
   // ---------------- Pantalla principal ----------------
@@ -170,7 +168,6 @@
       const info = await api('hb_mi_info');
       if (!info || !info.rut || !info.hoy) throw new Error('El servidor respondió algo inesperado. Recarga la página.');
       estado.info = info; estado.infoCuando = Date.now();
-      if (info.debe_cambiar) return pantallaCambioPin(true);
       document.getElementById('subtitulo').textContent = info.nombre;
       if (info.version && info.version !== HB_API.VERSION_ESQUEMA) aviso('Hay una versión nueva de la página. Recárgala cuando puedas.', 'error');
       if (estado.borrador && estado.borrador.rut !== info.rut) ponerBorrador(null);
@@ -219,6 +216,16 @@
       }
     } catch (e) { /* sin señal: se reintenta la próxima vez */ }
   }
+  // Si la app quedó abierta desde ayer, primero se pone al día: «hoy» nunca debe abrir el día anterior.
+  async function anotarHoy() {
+    if (HB.hoyChile() !== estado.info.hoy) {
+      const antes = estado.infoCuando;
+      await refrescarInfo();
+      if (!estado.info) return;
+      if (estado.infoCuando === antes) return aviso('No se pudo comprobar la fecha de hoy. Revisa tu señal e inténtalo de nuevo.', 'error');
+    }
+    editor(estado.info.hoy);
+  }
   // Al apagar la pantalla, cambiar de app o recargar, lo que está a medio escribir queda guardado en la pestaña.
   function rescatar() {
     const ed = estado.editor;
@@ -235,6 +242,36 @@
     const t = {}; HB.NUMERICOS.forEach(c => { t[c.k] = 0; });
     for (const r of estado.registros.values()) HB.NUMERICOS.forEach(c => { t[c.k] += HB.num(r[c.k]); });
     return t;
+  }
+
+  // ---------------- Resumen del período ----------------
+  function abrirResumen() {
+    if (document.querySelector('.velo') || estado.vista !== 'lista') return;
+    const p = estado.periodo, t = totales();
+    const regs = Array.from(estado.registros.values()).sort((a, b) => a.fecha.localeCompare(b.fecha));
+    const conHoras = regs.filter(r => HB.num(r.h_trab) + HB.num(r.h_extra) + HB.num(r.h_emerg) + HB.num(r.h_conduc) > 0);
+    const sinAnotar = HB.diasEntre(p.desde, p.hasta).filter(f => f <= estado.info.hoy && !estado.registros.has(f));
+    const fila = (nombre, valor, detalle) => el('li', { class: valor === '0' ? 'cero' : null },
+      el('div', { class: 'que' }, el('span', { text: nombre }), detalle ? el('small', { text: detalle }) : null), el('b', { text: valor }));
+    const filas = tipo => HB.NUMERICOS.filter(c => c.tipo === tipo).map(c => fila(c.nombre, HB.fmtNum(t[c.k]) + (tipo === 'horas' && t[c.k] ? ' h' : ''),
+      // En los bonos se muestra qué días fueron, para revisarlos contra el pago.
+      tipo === 'bono' ? regs.filter(r => HB.num(r[c.k])).map(r => HB.fechaCorta(r.fecha) + (HB.num(r[c.k]) > 1 ? ' ×' + HB.num(r[c.k]) : '')).join(' · ') : ''));
+    const faenas = new Map();
+    regs.forEach(r => { const k = r.faena || 'Sin código'; faenas.set(k, (faenas.get(k) || 0) + 1); });
+    const grupo = (titulo, ...hijos) => [el('h3', { text: titulo }), el('ul', { class: 'resumen' }, ...hijos)];
+    const hoja = el('div', { class: 'hoja' },
+      el('h2', { text: 'Resumen del período' }),
+      el('p', { class: 'nota', text: HB.nombrePeriodo(p) + ' · ' + estado.info.nombre }),
+      ...grupo('Horas', ...filas('horas')),
+      ...grupo('Bonos', ...filas('bono')),
+      ...grupo('Días', fila('Días con horas', String(conHoras.length)), fila('Días anotados', String(regs.length)),
+        fila('Días sin anotar', String(sinAnotar.length), sinAnotar.map(HB.fechaCorta).join(' · '))),
+      faenas.size ? grupo('Faena o código', ...Array.from(faenas).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+        .map(([k, n]) => fila(k, n + (n === 1 ? ' día' : ' días')))) : null,
+      el('p', { class: 'nota-daily', text: 'Es lo que tú anotaste. Lo que se paga es lo que aparece en el Daily Pago.' }),
+      el('div', { class: 'fila-btn no-imprimir' }, el('button', { class: 'btn ancho', type: 'button', text: 'Cerrar', onclick: () => modal.cerrar(false) })));
+    const modal = HB.abrirVelo(hoja, { titulo: 'Resumen del período', alCerrar: refrescarInfo });
+    hoja.querySelector('button').focus({ preventScroll: true });
   }
 
   function lineaDia(r) {
@@ -264,54 +301,58 @@
     const dias = HB.diasEntre(p.desde, p.hasta);
     const anotados = dias.filter(f => estado.registros.has(f)).length;
     const pendientes = dias.filter(f => editable(f) && !estado.registros.has(f)).length;
-    const esActual = p.hasta >= HB.periodoDe(hoy).hasta;
-
-    const btnAnt = el('button', { class: 'btn sec chico', type: 'button', text: '◀', 'aria-label': 'Período anterior', onclick: () => cambiarPeriodo(-1) });
-    const btnSig = el('button', { class: 'btn sec chico', type: 'button', text: '▶', 'aria-label': 'Período siguiente', disabled: esActual, onclick: () => cambiarPeriodo(1) });
-    const titulo = el('strong', { text: 'Período ' + HB.nombrePeriodo(p) });
-    const sel = el('div', { class: 'tarjeta periodo' }, btnAnt, titulo, btnSig);
-    async function cambiarPeriodo(delta) {
-      btnAnt.disabled = btnSig.disabled = true; titulo.textContent = 'Cargando…';
+    // Períodos de pago: siempre del 21 al 20. Se elige de la lista o se avanza con las flechas.
+    const periodos = HB.ultimosPeriodos(hoy, PERIODOS_VISIBLES);
+    const pos = periodos.findIndex(x => x.desde === p.desde);
+    const btnAnt = el('button', { class: 'btn sec chico', type: 'button', text: '◀', 'aria-label': 'Período anterior', disabled: pos === periodos.length - 1, onclick: () => cambiarPeriodo(pos + 1) });
+    const btnSig = el('button', { class: 'btn sec chico', type: 'button', text: '▶', 'aria-label': 'Período siguiente', disabled: pos <= 0, onclick: () => cambiarPeriodo(pos - 1) });
+    const lisPer = el('select', { id: 'periodo', onchange: () => cambiarPeriodo(Number(lisPer.value)) },
+      ...periodos.map((x, i) => el('option', { value: String(i), text: HB.nombrePeriodo(x) })));
+    lisPer.value = String(pos);
+    const sel = el('div', { class: 'tarjeta' }, el('label', { class: 'etq-periodo', for: 'periodo', text: (pos === 0 ? 'Período actual' : 'Período anterior') + ' (del 21 al 20)' }),
+      el('div', { class: 'periodo' }, btnAnt, lisPer, btnSig));
+    async function cambiarPeriodo(i) {
+      btnAnt.disabled = btnSig.disabled = lisPer.disabled = true; app.classList.add('cargando');
       try {
-        await cargarPeriodo(HB.periodoVecino(p, delta));
+        await cargarPeriodo(periodos[i]);
       } catch (e) {
         if (!sigueDentro(e)) return;
         aviso(e.message, 'error');
         if (estado.periodo === p && estado.vista === 'lista') pintar(); // se queda en el período que ya estaba, sin mezclar datos
-      }
+      } finally { app.classList.remove('cargando'); }
     }
+
+    // Mientras siga con la clave de su RUT se le recomienda cambiarla (no se le obliga).
+    const avisoClave = estado.info.debe_cambiar ? el('div', { class: 'aviso-clave' },
+      el('p', { text: 'Tu clave todavía son los números de tu RUT. Cámbiala para que nadie más pueda entrar.' }),
+      el('button', { class: 'btn chico', type: 'button', text: 'Cambiar mi clave', onclick: () => pantallaCambioPin() })) : null;
+    const btnHoy = hoy >= p.desde && hoy <= p.hasta && editable(hoy)
+      ? el('button', { class: 'btn ancho', type: 'button', text: estado.registros.has(hoy) ? 'Corregir hoy' : 'Anotar hoy', onclick: anotarHoy }) : null;
 
     const kpi = (v, txt, cls) => el('div', { class: 'kpi ' + (cls || '') }, el('b', { text: v }), el('span', { text: txt }));
     const tot = el('div', { class: 'tarjeta' },
-      el('h2', { text: 'Mis totales del período' }),
-      el('div', { class: 'totales' },
+      el('div', { class: 'totales corto' },
         kpi(String(anotados), 'días anotados'),
         kpi(String(pendientes), 'días por anotar', pendientes ? 'ambar' : 'verde'),
         kpi(HB.fmtNum(t.h_trab), 'horas trabajadas'),
-        kpi(HB.fmtNum(t.h_extra), 'horas extra'),
-        kpi(HB.fmtNum(t.h_emerg), 'h turno emerg.'),
-        kpi(HB.fmtNum(t.h_conduc), 'h conducción'),
-        kpi(HB.fmtNum(t.turno_noche), 'turnos noche'),
-        kpi(HB.fmtNum(t.altura), 'bonos altura'),
-        kpi(HB.fmtNum(t.disponibilidad), 'disponibilidad'),
-        kpi(HB.fmtNum(t.emergencia), 'emergencias'),
-        kpi(HB.fmtNum(t.festivo), 'festivos')
-      ),
+        kpi(HB.fmtNum(t.h_extra), 'horas extra')),
+      el('div', { class: 'acciones' }, btnHoy,
+        el('button', { class: 'btn ancho' + (btnHoy ? ' sec' : ''), type: 'button', text: 'Ver resumen del período', onclick: abrirResumen })),
       el('p', { class: 'nota-daily', text: 'Este registro es tu respaldo personal. Lo que se paga es lo que aparece en el Daily Pago; si ves una diferencia, coméntala con tu administrador.' })
     );
 
     const lista = el('ul', { class: 'dias' });
-    for (const f of dias.slice().reverse()) {
-      if (f > hoy) continue; // los días que aún no llegan no se muestran
+    for (const f of dias) { // siempre el período completo, del 21 al 20
       const r = estado.registros.get(f);
-      const bloq = f <= cerrado, antiguo = !bloq && f < limiteAntiguo(), fijo = bloq || antiguo;
-      const { l1, l2 } = lineaDia(r);
+      const bloq = f <= cerrado, antiguo = !bloq && f < limiteAntiguo(), futuro = f > hoy, fijo = bloq || antiguo || futuro;
+      const { l1, l2 } = futuro ? { l1: '', l2: '' } : lineaDia(r);
       let est;
-      if (bloq) est = el('span', { class: 'chip gris', text: 'Cerrado' });
+      if (futuro) est = el('span', { class: 'chip gris', text: 'Aún no' });
+      else if (bloq) est = el('span', { class: 'chip gris', text: 'Cerrado' });
       else if (antiguo) est = el('span', { class: 'chip gris', text: 'Antiguo' });
       else if (r) est = el('span', { class: 'chip ok', text: 'Anotado' });
       else est = el('span', { class: 'chip medio', text: 'Falta' });
-      const li = el('li', { class: 'dia' + (f === hoy ? ' hoy' : '') + (fijo ? ' cerrado' : ''), tabindex: fijo ? null : '0', role: fijo ? null : 'button' },
+      const li = el('li', { class: 'dia' + (f === hoy ? ' hoy' : '') + (futuro ? ' futuro' : fijo ? ' cerrado' : ''), tabindex: fijo ? null : '0', role: fijo ? null : 'button' },
         el('div', { class: 'fecha' }, el('b', { text: HB.fechaCorta(f) }), el('span', { text: HB.diaSemana(f) + (f === hoy ? ' · hoy' : '') })),
         el('div', { class: 'info' }, el('div', { class: 'linea1', text: l1 }), el('div', { class: 'linea2' }, l2 ? el('span', { text: l2 + ' ' }) : null, ...chipsBonos(r))),
         el('div', { class: 'estado' }, est)
@@ -320,17 +361,16 @@
         li.addEventListener('click', () => editor(f));
         li.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); editor(f); } });
       } else {
-        li.addEventListener('click', () => aviso(bloq ? 'Ese día ya está cerrado (período pagado).' : 'Ese día es demasiado antiguo para modificarlo (más de ' + DIAS_ATRAS + ' días).', 'error'));
+        li.addEventListener('click', () => aviso(futuro ? 'Ese día todavía no llega: podrás anotarlo cuando corresponda.' : bloq ? 'Ese día ya está cerrado (período pagado).' : 'Ese día es demasiado antiguo para modificarlo (más de ' + DIAS_ATRAS + ' días).', 'error'));
       }
       lista.appendChild(li);
     }
-    if (!lista.firstChild) lista.appendChild(el('li', { class: 'nota', text: 'Este período todavía no tiene días para anotar.' }));
     const cuerpo = el('div', { class: 'tarjeta' }, el('h2', { text: 'Mis días' }),
       el('p', { class: 'nota', text: 'Toca un día para anotar o corregir. Puedes anotar hasta hoy.' }), lista);
     const pie = el('div', { class: 'fila-btn no-imprimir' },
-      el('button', { class: 'btn sec', type: 'button', text: 'Cambiar mi clave', onclick: () => pantallaCambioPin(false) }),
+      el('button', { class: 'btn sec', type: 'button', text: 'Cambiar mi clave', onclick: () => pantallaCambioPin() }),
       el('button', { class: 'btn sec', type: 'button', text: 'Salir', onclick: () => salir(false) }));
-    limpiar(app).append(sel, tot, cuerpo, pie);
+    limpiar(app).append(...[avisoClave, sel, tot, cuerpo, pie].filter(Boolean));
   }
 
   // ---------------- Editor de un día ----------------

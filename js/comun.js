@@ -47,6 +47,9 @@
     return c.replace(/\B(?=(\d{3})+(?!\d))/g, '.') + '-' + dv;
   }
 
+  // Clave inicial: los 6 primeros números del RUT (igual que privado.pin_inicial en el SQL).
+  const pinInicial = rut => rut.split('-')[0].padEnd(6, '0').slice(0, 6);
+
   function normalizarFaena(v) {
     if (v === null || v === undefined) return '';
     if (typeof v === 'number') return v === 0 ? '' : String(v);
@@ -80,6 +83,12 @@
   }
   function periodoVecino(p, delta) {
     return periodoDe(sumarDias(delta < 0 ? p.desde : p.hasta, delta < 0 ? -1 : 1));
+  }
+  // El período de hoy y los anteriores, del más nuevo al más antiguo.
+  function ultimosPeriodos(hoy, cuantos) {
+    const out = [periodoDe(hoy)];
+    while (out.length < cuantos) out.push(periodoVecino(out[out.length - 1], -1));
+    return out;
   }
   function diasEntre(desde, hasta) {
     const out = []; let s = desde;
@@ -203,8 +212,8 @@
   window.HB = {
     abrirVelo, cerrarVelos, pantallaError, soloDigitos,
     CONCEPTOS, NUMERICOS, CODIGOS_FAENA, CODIGOS_NO_TRABAJO,
-    normalizarRut, rutValido, formatearRut, normalizarFaena,
-    iso, sumarDias, hoyChile, periodoDe, periodoVecino, diasEntre, diaSemana,
+    normalizarRut, rutValido, formatearRut, pinInicial, normalizarFaena,
+    iso, sumarDias, hoyChile, periodoDe, periodoVecino, ultimosPeriodos, diasEntre, diaSemana,
     fechaCorta, fechaLarga, nombrePeriodo, fechaHora, num, fmtNum, el, limpiar, aviso
   };
 })();

@@ -3,11 +3,11 @@
 // - modo 'supabase': llama a las funciones hb_* de Supabase (01_esquema.sql).
 // - modo 'demo': imita esas mismas funciones guardando en este navegador.
 // Los errores llegan como Error con .codigo:
-//   HB_SESION (sesión vencida) · HB_CAMBIAR (debe cambiar la clave inicial)
+//   HB_SESION (sesión vencida) · HB_CAMBIAR (el administrador debe cambiar su clave provisoria)
 //   HB_RED (sin señal o sin respuesta) · HB_SERVIDOR · HB_CONFIG
 (function () {
   'use strict';
-  const VERSION_ESQUEMA = 2;        // debe calzar con privado.version() de 01_esquema.sql
+  const VERSION_ESQUEMA = 3;        // debe calzar con privado.version() de 01_esquema.sql
   const ESPERA_MS = 20000;          // tiempo máximo por llamada
   const CFG = window.HB_CONFIG || null;
 
@@ -90,7 +90,7 @@
   // ------------------------------------------------------------------
   // Demo (todo en localStorage de este navegador)
   // ------------------------------------------------------------------
-  const LLAVE = 'hb_demo_v2';
+  const LLAVE = 'hb_demo_v3';
   const ADMIN_DEMO = { usuario: 'admin', clave: 'demo-admin-2026' };
   const GENERICO = 'RUT o clave incorrectos. Tras 5 intentos fallidos la cuenta se bloquea por un rato: si es tu caso, espera o pide una clave nueva a tu administrador.';
 
@@ -123,13 +123,6 @@
   function pinTrivial(p) {
     return /^(\d)\1{5}$/.test(p) || ['123456', '654321', '012345', '543210', '123123', '121212', '112233'].includes(p);
   }
-  function pinAleatorio() {
-    for (;;) {
-      const a = new Uint32Array(1); crypto.getRandomValues(a);
-      const p = String(a[0] % 1000000).padStart(6, '0');
-      if (!pinTrivial(p)) return p;
-    }
-  }
   async function hashClave(clave, sal) { sal = sal || aleatorioHex(8); return sal + '$' + await sha256(sal + '|' + clave); }
   async function claveOk(clave, guardado) { if (!guardado) return false; const sal = guardado.split('$')[0]; return (await hashClave(clave, sal)) === guardado; }
   const ahora = () => Date.now();
@@ -138,11 +131,10 @@
   const esperaBloqueo = n => (n < 10 ? 15 : n < 15 ? 60 : n < 20 ? 240 : 1440) * 60000;
   const limpio = (v, max) => String(nulo(v, '')).replace(/\s+/g, ' ').trim().slice(0, max);
 
-  async function rutDeSesion(d, token, inicial) {
+  async function rutDeSesion(d, token) {
     const s = d.sesiones[await sha256(token || '')];
     const t = s && s.rut && d.trabajadores[s.rut];
     if (!s || !s.rut || s.expira < ahora() || !t || !t.activo) err('Tu sesión venció. Vuelve a entrar con tu RUT y clave.', 'HB_SESION');
-    if (t.debe_cambiar && !inicial) err('Primero debes cambiar la clave que te entregaron por una propia.', 'HB_CAMBIAR');
     return s.rut;
   }
   async function adminDeSesion(d, token, inicial) {
@@ -204,7 +196,7 @@
     },
     async hb_salir({ p_token }) { const d = leer(); delete d.sesiones[await sha256(p_token || '')]; guardar(d); return { ok: true }; },
     async hb_cambiar_pin({ p_token, p_actual, p_nuevo }) {
-      const d = leer(); const rut = await rutDeSesion(d, p_token, true); const t = d.trabajadores[rut];
+      const d = leer(); const rut = await rutDeSesion(d, p_token); const t = d.trabajadores[rut];
       if (!/^\d{6}$/.test(p_nuevo || '')) err('La nueva clave debe tener exactamente 6 números.');
       if (pinTrivial(p_nuevo)) err('Esa clave es muy fácil de adivinar. Elige otra.');
       if (!(await claveOk(String(p_actual || ''), t.pin_hash))) {
@@ -218,13 +210,14 @@
         guardar(d); return { ok: false, error: 'La clave actual no es correcta.' };
       }
       if (p_nuevo === p_actual) err('La nueva clave debe ser distinta de la actual.');
+      if (p_nuevo === HB.pinInicial(rut)) err('No uses los números de tu RUT. Elige otros 6 números.');
       t.pin_hash = await hashClave(p_nuevo); t.debe_cambiar = false; t.fallos = 0;
       const mio = await sha256(p_token);
       for (const [h, s] of Object.entries(d.sesiones)) if (s.rut === rut && h !== mio) delete d.sesiones[h];
       guardar(d); return { ok: true };
     },
     async hb_mi_info({ p_token }) {
-      const d = leer(); const rut = await rutDeSesion(d, p_token, true); const t = d.trabajadores[rut];
+      const d = leer(); const rut = await rutDeSesion(d, p_token); const t = d.trabajadores[rut];
       return { rut, nombre: t.nombre, cargo: t.cargo, debe_cambiar: t.debe_cambiar, cerrado_hasta: d.config.cerrado_hasta, hoy: HB.hoyChile(), version: VERSION_ESQUEMA };
     },
     async hb_mis_registros({ p_token, p_desde, p_hasta }) {
@@ -336,7 +329,7 @@
         const cargo = limpio(e.cargo, 120) || null;
         if (d.trabajadores[rut]) { d.trabajadores[rut].nombre = nombre; if (cargo) d.trabajadores[rut].cargo = cargo; actualizados++; }
         else {
-          const pin = pinAleatorio();
+          const pin = HB.pinInicial(rut);
           d.trabajadores[rut] = { nombre, cargo, activo: true, pin_hash: await hashClave(pin), debe_cambiar: true, fallos: 0 };
           nuevos.push({ rut, nombre, pin });
         }
@@ -347,7 +340,7 @@
     async hb_admin_reset_pin({ p_token, p_rut }) {
       const d = leer(); const u = await adminDeSesion(d, p_token);
       const rut = HB.normalizarRut(p_rut); const t = d.trabajadores[rut]; if (!t) err('No existe ese trabajador.');
-      const pin = pinAleatorio();
+      const pin = HB.pinInicial(rut);
       Object.assign(t, { pin_hash: await hashClave(pin), debe_cambiar: true, fallos: 0, bloqueado_hasta: null });
       for (const [h, s] of Object.entries(d.sesiones)) if (s.rut === rut) delete d.sesiones[h];
       auditar(d, u, 'NUEVA_CLAVE', { rut });
