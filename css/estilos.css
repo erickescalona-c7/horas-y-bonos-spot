@@ -110,6 +110,7 @@ label.etq-periodo { margin: 0 0 6px; text-align: center; }
 .pasos .icono { width: 22px; height: 22px; vertical-align: -4px; }
 
 /* Paso entre la app del trabajador y el panel */
+.btn-texto { border: 0; background: none; padding: 8px 0; cursor: pointer; color: var(--navy); font-size: 14px; text-decoration: underline; }
 .cambio-app { text-align: center; margin: 10px 0 0; }
 .cambio-app a { display: inline-block; padding: 10px; color: var(--navy); font-size: 14px; }
 
