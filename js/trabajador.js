@@ -60,6 +60,65 @@
   }
   const mostrar = (caja, msg) => { caja.textContent = msg; caja.classList.remove('oculto'); };
 
+  // ---------------- Instalar en el celular ----------------
+  // Android (Chrome, Edge, Samsung) avisa con este evento cuando la página se puede instalar:
+  // se guarda para abrir la instalación al tocar el botón. iPhone no lo tiene: ahí se muestran los pasos.
+  let instalador = null, instalando = false, instalada = false;
+  const enApp = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+  const quitarInstalar = () => document.querySelectorAll('.instalar').forEach(n => n.remove());
+  window.addEventListener('beforeinstallprompt', ev => { ev.preventDefault(); instalador = ev; });
+  window.addEventListener('appinstalled', () => {
+    instalador = null; instalada = true; quitarInstalar();
+    if (estado.vista === 'ingreso') HB.cerrarVelos(); // los pasos ya no hacen falta
+    if (equipo() !== 'computador') aviso('Listo. Busca «Horas y bonos» en la pantalla principal de tu celular.');
+  });
+  function equipo() {
+    const ua = navigator.userAgent;
+    // El iPad se presenta como Mac; se reconoce porque tiene pantalla táctil.
+    if (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)) return 'iphone';
+    return /Android/.test(ua) ? 'android' : 'computador';
+  }
+  async function instalar() {
+    if (instalando) return; // la ventana del navegador ya está abierta
+    const ev = instalador;
+    // En un computador el navegador instalaría la app ahí mismo: se muestra cómo hacerlo en el celular.
+    if (!ev || equipo() === 'computador') return pasosInstalar();
+    instalador = null; instalando = true; // cada aviso del navegador sirve una sola vez
+    try { await ev.prompt(); } catch (e) { pasosInstalar(); } finally { instalando = false; }
+  }
+  const ICONO_COMPARTIR = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#24395E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M8 7l4-4 4 4M7 10H5v11h14V10h-2"/></svg>');
+  function pasosInstalar() {
+    const b = t => el('b', { text: t });
+    const paso = (...c) => el('li', {}, el('span', {}, ...c));
+    const cual = equipo();
+    let pasos, nota;
+    if (cual === 'iphone') {
+      pasos = [
+        paso('Toca ', b('Compartir'), ' ', el('img', { class: 'icono', src: ICONO_COMPARTIR, alt: '(cuadrado con flecha hacia arriba)' }), '. Si no lo ves, toca primero los tres puntos ', b('···'), '.'),
+        paso('Baja por la lista y toca ', b('Agregar a inicio'), '.'),
+        paso('Toca ', b('Agregar'), '.')];
+      nota = '¿No aparece «Agregar a inicio»? Abre este link en Safari.';
+    } else if (cual === 'android') {
+      pasos = [
+        paso('Toca el menú del navegador: los tres puntos ', b('⋮'), ' o las tres rayas ', b('☰'), '.'),
+        paso('Toca ', b('Instalar app'), ' o ', b('Agregar a pantalla principal'), '.'),
+        paso('Confirma con ', b('Instalar'), ' o ', b('Agregar'), '.')];
+      nota = '¿No aparece esa opción? Abre este link en Chrome. Si ya la instalaste, búscala como «Horas y bonos».';
+    } else {
+      pasos = [
+        paso('Abre este link en tu celular: ', b(location.origin + location.pathname)),
+        paso('Toca ', b('Instalar en el celular'), '.')];
+      nota = 'Ahora estás en un computador.';
+    }
+    const cerrar = el('button', { class: 'btn ancho', type: 'button', text: 'Entendido', onclick: () => modal.cerrar(true) });
+    const modal = HB.abrirVelo(el('div', { class: 'hoja' },
+      el('h2', { text: 'Instalar en el celular' }),
+      el('ol', { class: 'pasos' }, ...pasos),
+      el('p', { class: 'nota', text: nota }),
+      el('div', { class: 'fila-btn' }, cerrar)), { titulo: 'Instalar en el celular' });
+    cerrar.focus();
+  }
+
   // ---------------- Login ----------------
   function pantallaLogin(mensaje) {
     barra(); estado.vista = 'ingreso';
@@ -78,6 +137,8 @@
       error,
       el('div', { class: 'fila-btn' }, boton),
       el('p', { class: 'nota', text: '¿Es tu primera vez u olvidaste tu clave? Pregúntale a tu administrador.' }),
+      enApp() || instalada ? null : el('div', { class: 'instalar' },
+        el('button', { class: 'btn sec ancho', type: 'button', text: 'Instalar en el celular', onclick: instalar })),
       HB_API.modo === 'demo' ? el('p', { class: 'nota', text: 'Modo demo: primero crea las cuentas en el panel del administrador (pestaña Trabajadores).' }) : null
     );
     let enviando = false;
@@ -93,6 +154,7 @@
         const res = await HB_API.llamar('hb_login', { p_rut: r, p_pin: pin.value });
         if (!res || !res.ok || !res.token) throw new Error((res && res.error) || 'No se pudo entrar.');
         estado.token = res.token; sessionStorage.setItem(LLAVE_TOKEN, res.token);
+        HB.cerrarVelos(); // por si quedaron abiertos los pasos de instalación
         iniciar();
       } catch (e) {
         mostrar(error, e.message);
