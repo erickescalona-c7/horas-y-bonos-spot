@@ -109,6 +109,10 @@ label.etq-periodo { margin: 0 0 6px; text-align: center; }
 .pasos span { min-width: 0; overflow-wrap: anywhere; }
 .pasos .icono { width: 22px; height: 22px; vertical-align: -4px; }
 
+/* Paso entre la app del trabajador y el panel */
+.cambio-app { text-align: center; margin: 10px 0 0; }
+.cambio-app a { display: inline-block; padding: 10px; color: var(--navy); font-size: 14px; }
+
 /* Editor (hoja inferior) */
 .velo { position: fixed; top: 0; right: 0; bottom: 0; left: 0; background: rgba(20, 33, 61, .55); z-index: 20; display: flex; align-items: flex-end; justify-content: center; }
 .hoja { background: #fff; width: 100%; max-width: 560px; max-height: 92vh; overflow: auto; border-radius: 12px 12px 0 0; padding: 18px 18px 22px; }
