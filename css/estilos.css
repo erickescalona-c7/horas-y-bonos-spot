@@ -1,4 +1,4 @@
-/* Paleta Navy Corporativo REMA */
+/* Paleta de colores */
 :root {
   --rojo: #EF232A; --negro: #1A1A18; --noche: #14213D; --navy: #24395E; --medio: #4A6FA5;
   --niebla: #8FA0C0; --gris-az: #5F6675; --gris: #8A919C; --perla: #E6E8EC; --bruma: #F5F6F8;
@@ -16,7 +16,6 @@ h1, h2, h3 { margin: 0; }
 
 /* Barra superior */
 .barra { background: var(--noche); color: #fff; display: flex; align-items: center; gap: 12px; padding: 10px 16px; position: sticky; top: 0; z-index: 5; }
-.barra img { height: 34px; width: auto; }
 .barra .titulo { font-weight: 700; letter-spacing: .02em; font-size: 15px; line-height: 1.15; }
 .barra .titulo small { display: block; font-weight: 400; color: var(--niebla); font-size: 12px; }
 .barra .der { margin-left: auto; display: flex; gap: 8px; align-items: center; }
@@ -53,7 +52,6 @@ textarea { min-height: 60px; resize: vertical; }
 
 /* Login */
 .login { max-width: 380px; margin: 40px auto; }
-.login .logo-grande { display: block; height: 90px; margin: 0 auto 14px; }
 .login h1 { text-align: center; font-size: 20px; color: var(--noche); }
 .no-oficial { background: var(--perla); color: var(--navy); border-radius: var(--radio); padding: 10px 12px; font-size: 14px; }
 .no-oficial b { color: var(--noche); }
