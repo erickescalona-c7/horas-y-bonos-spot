@@ -97,6 +97,8 @@
       el('img', { class: 'logo-grande', src: 'assets/logo_rema.png', alt: '' }),
       el('h1', { text: 'Panel del administrador' }),
       el('p', { class: 'sub', text: 'Horas y bonos del personal SPOT' }),
+      el('div', { class: 'no-oficial' }, el('b', { text: 'Aplicación no oficial' }),
+        el('p', { text: 'Esta aplicación no es de la empresa. Se hizo para ayudar a los trabajadores a llevar el control de sus horas y bonos.' })),
       el('label', { for: 'adm_u', text: 'Usuario' }), u, el('label', { for: 'adm_c', text: 'Clave (solo números)' }), c, letras, err,
       el('div', { class: 'fila-btn' }, b),
       el('p', { class: 'cambio-app' }, el('a', { href: './', text: 'Volver al ingreso de trabajadores' })),
