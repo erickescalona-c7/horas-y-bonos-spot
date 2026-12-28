@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.sheetjs.com; style-src 'self'; img-src 'self' data:; connect-src 'self' https://*.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Panel horas y bonos · SPOT</title>
+<link rel="icon" href="assets/logo_rema.png">
+<link rel="stylesheet" href="css/estilos.css?v=8">
+</head>
+<body>
+<header class="barra">
+  <img src="assets/logo_rema.png" alt="REMA TIP TOP">
+  <div class="titulo">// PANEL HORAS Y BONOS<small>Comparación contra el Daily Pago · solo administrador</small></div>
+  <div class="der" id="barra-der"></div>
+</header>
+<div class="acento"></div>
+<main id="app" class="ancho">
+  <div class="tarjeta login">
+    <h1>Cargando…</h1>
+    <p class="sub">Si esto no cambia en unos segundos, revisa tu conexión y vuelve a cargar la página.</p>
+    <noscript><div class="error">Esta página necesita JavaScript activado en el navegador.</div></noscript>
+  </div>
+</main>
+<!-- El lector de Excel (SheetJS) lo carga admin.js: primero js/vendor/xlsx.full.min.js y, si no está, cdn.sheetjs.com -->
+<script src="config.js?v=8"></script>
+<script src="js/comun.js?v=8"></script>
+<script src="js/api.js?v=8"></script>
+<script src="js/daily.js?v=8"></script>
+<script src="js/admin.js?v=8"></script>
+</body>
+</html>
