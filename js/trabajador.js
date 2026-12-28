@@ -139,6 +139,7 @@
       el('p', { class: 'nota', text: '¿Es tu primera vez u olvidaste tu clave? Pregúntale a tu administrador.' }),
       enApp() || instalada ? null : el('div', { class: 'instalar' },
         el('button', { class: 'btn sec ancho', type: 'button', text: 'Instalar en el celular', onclick: instalar })),
+      el('p', { class: 'cambio-app' }, el('a', { href: 'admin.html', text: 'Entrar como administrador' })),
       HB_API.modo === 'demo' ? el('p', { class: 'nota', text: 'Modo demo: primero crea las cuentas en el panel del administrador (pestaña Trabajadores).' }) : null
     );
     let enviando = false;
